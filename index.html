@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#8B1825">
+<title>ວຽກບ້ານ</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ວຽກບ້ານ">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:#fff;color:#8B1825;font:17px/1.6 -apple-system,'Noto Sans Lao','Lao Sangam MN',sans-serif}
+#app{position:fixed;inset:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);background:linear-gradient(#8B1825 50%,#fff 50%)}
+iframe{display:block;width:100%;height:100%;border:0;background:#fff}
+main{min-height:100%;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;max-width:400px;margin:auto}
+img{width:100%;max-width:300px;height:auto}
+button{font:inherit;font-weight:600;width:100%;background:#8B1825;color:#fff;border:0;border-radius:12px;padding:14px;margin:20px 0}
+ol{text-align:left;padding-left:22px;margin:0}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="intro" hidden>
+<img src="icon-512.png" alt="" width="160" height="160" style="width:160px;border-radius:36px">
+<p style="margin:16px 0 4px"><b>ໃສ່ໄອຄອນໃນໜ້າຈໍ iPhone</b></p>
+<ol><li>ເປີດໜ້ານີ້ໃນ Safari</li><li>ກົດປຸ່ມແຊຣ໌</li><li>ເລືອກ Add to Home Screen</li></ol>
+<button type="button" id="go">ເປີດແອັບ</button>
+</main>
+<div id="app" hidden></div>
+<script>
+// Shows the store app full screen and remembers the sign-in on this device, because Safari forgets what an embedded page stores.
+const local=location.hostname==='localhost',KEY='hb_home_signin';
+// ลิงก์ Web app ของแอปแม่บ้าน
+const APP=local?'http://localhost:4181/':'https://script.google.com/macros/s/AKfycbylRBoP-tSVrv29jkW6WtH_3DuNT3IfhE8tpnRIbJEe27Vd4clL3tydkh7GDKvhhH6J/exec';
+const $=id=>document.getElementById(id);let frame;
+// The app runs in a Google frame inside our own frame: accept messages only from there.
+const inside=w=>{try{for(let i=0;i<6&&w;i++){if(w===frame.contentWindow)return true;if(w===w.parent)return false;w=w.parent}}catch(e){}return false};
+addEventListener('message',e=>{
+  const ok=local?e.origin==='http://localhost:4181':/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin),m=e.data;
+  if(!ok||!frame||!inside(e.source)||!m)return;
+  try{
+    if(m.hb==='hello'){const v=JSON.parse(localStorage.getItem(KEY)||'{}');e.source.postMessage({hb:'saved',token:v.token||'',lang:v.lang||''},e.origin)}
+    if(m.hb==='keep')localStorage.setItem(KEY,JSON.stringify({token:String(m.token||'').slice(0,100),lang:m.lang==='th'?'th':'lo'}));
+  }catch(x){}
+});
+function open(){$('intro').hidden=true;$('app').hidden=false;frame=document.createElement('iframe');frame.src=APP;frame.title='ວຽກບ້ານ';frame.allow='clipboard-write; camera; web-share';$('app').append(frame)}
+const phone=/iPhone|iPad|iPod/.test(navigator.userAgent),installed=navigator.standalone||matchMedia('(display-mode:standalone)').matches;
+if(phone&&!installed)$('intro').hidden=false;else open();
+$('go').onclick=open;
+</script>
+</body>
+</html>
