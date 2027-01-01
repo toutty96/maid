@@ -16,12 +16,13 @@
 <style>
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{background:#fff;color:#8B1825;font:17px/1.6 -apple-system,'Noto Sans Lao','Lao Sangam MN',sans-serif}
-#app{position:fixed;inset:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);background:linear-gradient(#8B1825 50%,#fff 50%)}
-iframe{display:block;width:100%;height:100%;border:0;background:#fff}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);background:linear-gradient(#8B1825 50%,#fff 50%)}
+iframe{display:block;width:100%;flex:1;min-height:0;border:0;background:#fff}
 main{min-height:100%;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;max-width:400px;margin:auto}
 img{width:100%;max-width:300px;height:auto}
 button{font:inherit;font-weight:600;width:100%;background:#8B1825;color:#fff;border:0;border-radius:12px;padding:14px;margin:20px 0}
 ol{text-align:left;padding-left:22px;margin:0}[hidden]{display:none!important}
+#bell{background:#FFEDAD;color:#3D2722;padding:10px 16px;text-align:center}#bell button{margin:0;padding:12px}#bell p{margin:0}
 </style>
 </head>
 <body>
@@ -31,7 +32,7 @@ ol{text-align:left;padding-left:22px;margin:0}[hidden]{display:none!important}
 <ol><li>ເປີດໜ້ານີ້ໃນ Safari</li><li>ກົດປຸ່ມແຊຣ໌</li><li>ເລືອກ Add to Home Screen</li></ol>
 <button type="button" id="go">ເປີດແອັບ</button>
 </main>
-<div id="app" hidden></div>
+<div id="app" hidden><div id="bell" role="status" hidden></div></div>
 <script>
 // Shows the store app full screen and remembers the sign-in on this device, because Safari forgets what an embedded page stores.
 const local=location.hostname==='localhost',KEY='hb_home_signin';
@@ -45,9 +46,26 @@ addEventListener('message',e=>{
   if(!ok||!frame||!inside(e.source)||!m)return;
   try{
     if(m.hb==='hello'){const v=JSON.parse(localStorage.getItem(KEY)||'{}');e.source.postMessage({hb:'saved',token:v.token||'',lang:v.lang||''},e.origin)}
+    if(m.hb==='push'){lang=m.lang==='th'?'th':'lo';bell(String(m.key||''),x=>e.source.postMessage({hb:'sub',sub:x},e.origin))}
+    if(m.hb==='subok'||m.hb==='subno')saved(m.hb==='subok');
     if(m.hb==='keep')localStorage.setItem(KEY,JSON.stringify({token:String(m.token||'').slice(0,100),lang:m.lang==='th'?'th':'lo'}));
   }catch(x){}
 });
+// Daily reminder: only offered to a signed-in maid, and only where the phone supports it (iPhone: from the home-screen icon).
+const T={lo:{on:'ເປີດແຈ້ງເຕືອນ',ok:'ເປີດແຈ້ງເຕືອນແລ້ວ',no:'ການແຈ້ງເຕືອນຖືກປິດ ໃຫ້ເປີດໃນການຕັ້ງຄ່າມືຖື',bad:'ຍັງເປີດບໍ່ໄດ້ ລອງໃໝ່'},th:{on:'เปิดแจ้งเตือน',ok:'เปิดแจ้งเตือนแล้ว',no:'การแจ้งเตือนถูกปิด ให้เปิดในการตั้งค่ามือถือ',bad:'ยังเปิดไม่ได้ ลองใหม่'}};
+let lang='lo',key='',send,asked=false;
+const say=(k,gone)=>{const p=document.createElement('p');p.textContent=T[lang][k];$('bell').replaceChildren(p);$('bell').hidden=false;if(gone)setTimeout(()=>{$('bell').hidden=true},6000)};
+const offer=k=>{const b=document.createElement('button');b.type='button';b.textContent=T[lang][k||'on'];b.onclick=turnOn;$('bell').replaceChildren(b);$('bell').hidden=false};
+const raw=k=>Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function subscribe(){const r=await navigator.serviceWorker.ready;let s=await r.pushManager.getSubscription();
+  const old=s&&s.options.applicationServerKey,now=raw(key);if(old&&String(new Uint8Array(old))!==String(now)){await s.unsubscribe();s=null}
+  s=s||await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:now});send(s.toJSON())}
+async function bell(k,f){key=k;send=f;$('bell').hidden=true;
+  if(!k||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)||Notification.permission==='denied')return;
+  try{await navigator.serviceWorker.register('sw.js');if(Notification.permission==='granted'){await subscribe()}else offer()}catch(e){offer()}}
+async function turnOn(){asked=true;const b=$('bell').firstChild;b.disabled=true;
+  try{const p=await Notification.requestPermission();if(p==='denied')return say('no',true);if(p!=='granted')return offer();await subscribe()}catch(e){offer('bad')}}
+function saved(ok){if(!ok){if(key)offer('bad')}else if(asked){asked=false;say('ok',true)}else $('bell').hidden=true}
 function open(){$('intro').hidden=true;$('app').hidden=false;frame=document.createElement('iframe');frame.src=APP;frame.title='ວຽກບ້ານ';frame.allow='clipboard-write; camera; web-share';$('app').append(frame)}
 const phone=/iPhone|iPad|iPod/.test(navigator.userAgent),installed=navigator.standalone||matchMedia('(display-mode:standalone)').matches;
 if(phone&&!installed)$('intro').hidden=false;else open();
